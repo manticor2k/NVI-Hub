@@ -69,11 +69,23 @@ namespace NviHubLauncher
                 startInfo.UseShellExecute = false;
                 startInfo.WindowStyle = ProcessWindowStyle.Normal;
                 startInfo.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
+                // Do not inherit the caller's stdout/stderr. When the launcher is
+                // started from a terminal or from a job object that later closes
+                // its pipes, Electron would otherwise keep writing to a broken
+                // pipe and could spin on EPIPE instead of serving the window.
+                startInfo.RedirectStandardOutput = true;
+                startInfo.RedirectStandardError = true;
                 Process runtime = Process.Start(startInfo);
                 if (runtime == null)
                 {
                     throw new InvalidOperationException("Не удалось создать процесс NVI Hub.");
                 }
+                // Drain both pipes so a chatty child can never block on a full
+                // pipe buffer.
+                runtime.OutputDataReceived += delegate { };
+                runtime.ErrorDataReceived += delegate { };
+                runtime.BeginOutputReadLine();
+                runtime.BeginErrorReadLine();
                 // Stay the parent of the runtime so Windows keeps the UI window
                 // in the same process tree for the whole app session.
                 runtime.WaitForExit();

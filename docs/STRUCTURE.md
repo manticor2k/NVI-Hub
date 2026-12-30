@@ -31,6 +31,7 @@ NVI-Hub/
 │   │   ├── index.ts
 │   │   ├── contentSync.ts
 │   │   ├── contentSyncPlan.ts
+│   │   ├── legacyProfile.ts
 │   │   ├── monitoring*.ts
 │   │   ├── discovery*.ts
 │   │   ├── winbox*.ts
@@ -161,6 +162,7 @@ NVI-Hub/
 | `src/main/` | Привилегированный процесс Electron: окно, IPC, синхронизация контента, автообновление, мониторинг OWL.Guard, сетевое обнаружение, запуск WinBox, логирование и шифрование секретов |
 | `src/main/contentSync.ts` | Загрузка манифеста и HTML-статей с сервера, локальный кэш контента и отправка события `content:updated` в renderer |
 | `src/main/contentSyncPlan.ts` | Чистая функция выбора статей для загрузки, включая случай отсутствующего локального HTML при совпадающей версии |
+| `src/main/legacyProfile.ts` | Однократный перенос настроек, кэша статей и WinBox из локального профиля NVI KnowHub в отдельный профиль NVI Hub |
 | `src/preload/index.ts` | Безопасный мост между renderer и main через типизированный IPC |
 | `src/renderer/` | Интерфейс на React: чтение статей, сайдбар, обновления и инструменты |
 | `src/renderer/src/tools/` | Инструменты пользователя: калькулятор топлива, мониторинг, сетевое обнаружение и WinBox |

@@ -6,7 +6,7 @@ import { app, shell, BrowserWindow, ipcMain, screen } from 'electron'
 import { spawn } from 'child_process'
 import { existsSync } from 'fs'
 import { release } from 'os'
-import { join } from 'path'
+import { dirname, join } from 'path'
 import { killTrackedChildren, trackChild } from './childProcesses'
 import { setupUpdater, isQuittingForUpdate, suppressInstallOnQuit } from './updater'
 import { setupContentSync, getManifest, getArticleHtml } from './contentSync'
@@ -16,6 +16,11 @@ import { setupMonitoringSecrets } from './monitoringSecrets'
 import { setupDiscovery, shutdownDiscovery } from './discovery'
 import { isAllowedAppNavigation, isAllowedExternalUrl } from './safe'
 import { logger, setupProcessErrorHandlers } from './logger'
+import {
+  findLegacyProfile,
+  legacyProfileCandidates,
+  migrateLegacyProfileData
+} from './legacyProfile'
 
 setupProcessErrorHandlers()
 
@@ -25,6 +30,30 @@ if (!gotTheLock) {
   app.whenReady().then(() => {
     app.quit()
   })
+}
+
+/**
+ * NVI Hub uses its own userData directory. Import portable settings from the
+ * original local NVI KnowHub copy once, before Chromium opens the profile.
+ */
+function importLegacyProfile(): void {
+  const searchRoots: string[] = []
+  let root = app.isPackaged ? process.resourcesPath : app.getAppPath()
+  for (let i = 0; i < 6; i++) {
+    searchRoots.push(root)
+    const parent = dirname(root)
+    if (parent === root) break
+    root = parent
+  }
+  const legacy = findLegacyProfile(
+    legacyProfileCandidates(app.getPath('appData'), process.env['NVI_HUB_LEGACY_USER_DATA'], searchRoots)
+  )
+  if (!legacy) return
+  migrateLegacyProfileData(legacy, app.getPath('userData'), logger)
+}
+
+if (gotTheLock) {
+  importLegacyProfile()
 }
 
 /** Та же графика, что и `build/icon.png` (знак LT) — для заголовка окна и dev. */
