@@ -5,6 +5,7 @@
 const { readFileSync, existsSync } = require('fs')
 const { join } = require('path')
 const { setWindowsExeLanguage } = require('./scripts/win-exe-language')
+const { installWindowsLauncher } = require('./scripts/win-launcher')
 
 function loadDotEnv() {
   const envPath = join(__dirname, '.env')
@@ -155,5 +156,6 @@ module.exports = {
 
     const exePath = join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`)
     await setWindowsExeLanguage(exePath)
+    installWindowsLauncher(context.appOutDir)
   }
 }

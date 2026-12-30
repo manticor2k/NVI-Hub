@@ -64,6 +64,7 @@ const ARTICLE_TOC_SIDEBAR_MIN_WIDTH = 1280
 const DEFAULT_WINDOW_HEIGHT = 800
 const MIN_WINDOW_WIDTH = 900
 const MIN_WINDOW_HEIGHT = 600
+const WINDOW_REVEAL_FALLBACK_MS = 1500
 /** Совпадает с Tailwind `surface.window` / `--bg`. */
 const WINDOW_CHROME_COLOR = '#0b0e16'
 const WINDOW_CHROME_SYMBOL_COLOR = '#eef1f8'
@@ -219,6 +220,16 @@ function createWindow(): BrowserWindow {
     if (process.platform === 'darwin') return
     requestQuit()
   })
+
+  // Do not leave the app without any visible window if the renderer takes long
+  // to paint or `ready-to-show` never fires: the user should at least see the
+  // window and its loading state.
+  const revealFallback = setTimeout(() => {
+    if (!mainWindow.isDestroyed() && !mainWindow.isVisible()) {
+      mainWindow.show()
+    }
+  }, WINDOW_REVEAL_FALLBACK_MS)
+  mainWindow.once('closed', () => clearTimeout(revealFallback))
 
   mainWindow.on('ready-to-show', () => {
     void applyWindows11RoundedCorners(mainWindow).finally(() => {

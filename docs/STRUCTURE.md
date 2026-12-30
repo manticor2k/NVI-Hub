@@ -70,7 +70,10 @@ NVI-Hub/
 │   ├── download-winbox.js
 │   ├── make-win-icon.js
 │   ├── win-exe-language.js
-│   └── win-exe-language.test.js
+│   ├── win-exe-language.test.js
+│   ├── win-launcher.js
+│   └── win-launcher/
+│       └── Program.cs
 ├── server-stack/
 │   ├── README.md
 │   ├── Dockerfile
@@ -164,6 +167,8 @@ NVI-Hub/
 | `src/shared/` | Общие типы, IPC API, работа с манифестом и чистые функции; часть модулей также импортирует админ-панель |
 
 Тесты исходников лежат рядом с проверяемым кодом и имеют суффикс `.test.ts`. Запуск — `npm test`.
+
+При сборке Windows-версии `electron-builder.js` в хуке `afterPack` вызывает `scripts/win-launcher.js`. Скрипт переименовывает Electron-runtime в `NVI Hub Runtime.exe` и собирает из `scripts/win-launcher/Program.cs` небольшой launcher `NVI Hub.exe`, который на Windows 11 сборки 26200+ передаёт runtime параметр `--no-sandbox`. Это обход несовместимости Chromium 126 с песочницей на новых сборках Windows 11; на остальных системах launcher не меняет параметры запуска. Оба exe должны находиться рядом.
 
 ## Серверный стек
 
