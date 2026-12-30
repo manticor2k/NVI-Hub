@@ -168,7 +168,7 @@ NVI-Hub/
 
 Тесты исходников лежат рядом с проверяемым кодом и имеют суффикс `.test.ts`. Запуск — `npm test`.
 
-При сборке Windows-версии `electron-builder.js` в хуке `afterPack` вызывает `scripts/win-launcher.js`. Скрипт переименовывает Electron-runtime в `NVI Hub Runtime.exe` и собирает из `scripts/win-launcher/Program.cs` небольшой launcher `NVI Hub.exe`, который на Windows 11 сборки 26200+ передаёт runtime параметр `--no-sandbox`. Это обход несовместимости Chromium 126 с песочницей на новых сборках Windows 11; на остальных системах launcher не меняет параметры запуска. Оба exe должны находиться рядом.
+При сборке Windows-версии `electron-builder.js` в хуке `afterPack` вызывает `scripts/win-launcher.js`. Скрипт переименовывает Electron-runtime в `NVI Hub Runtime.exe` и собирает из `scripts/win-launcher/Program.cs` небольшой launcher `NVI Hub.exe`, который на Windows 11 сборки 26200+ передаёт runtime параметр `--no-sandbox`. Это обход несовместимости Chromium 126 с песочницей на новых сборках Windows 11; на остальных системах launcher не меняет параметры запуска. Оба exe должны находиться рядом. Скрипт также задаёт им уровень целостности Windows `Medium`, чтобы приложение могло писать в пользовательский профиль, даже если сборка велась в каталоге с пониженной меткой целостности.
 
 ## Серверный стек
 

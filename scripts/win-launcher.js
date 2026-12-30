@@ -15,6 +15,23 @@ const RUNTIME_NAME = 'NVI Hub Runtime.exe'
 const SOURCE_PATH = path.join(__dirname, 'win-launcher', 'Program.cs')
 const ICON_PATH = path.join(__dirname, '..', 'build', 'icon.ico')
 
+/**
+ * A build workspace can carry a low-integrity label (for example when the
+ * project is built inside an agent sandbox). Windows then starts the exe at low
+ * integrity, and Electron cannot create its profile/lock file in %APPDATA%.
+ * Normal desktop executables need the ordinary Medium integrity level.
+ */
+function setNormalIntegrity(filePath) {
+  try {
+    execFileSync('icacls.exe', [filePath, '/setintegritylevel', 'Medium'], {
+      stdio: 'ignore',
+      windowsHide: true
+    })
+  } catch {
+    throw new Error(`Не удалось установить уровень целостности Medium для ${filePath}`)
+  }
+}
+
 function findCsc() {
   const windowsDir = process.env['WINDIR'] || process.env['SystemRoot'] || 'C:\\Windows'
   const candidates = [
@@ -45,6 +62,7 @@ function installWindowsLauncher(appOutDir) {
     }
     renameSync(launcherPath, runtimePath)
   }
+  setNormalIntegrity(runtimePath)
 
   const temporaryLauncher = path.join(appOutDir, '.NVI Hub Launcher.exe')
   rmSync(temporaryLauncher, { force: true })
@@ -70,6 +88,7 @@ function installWindowsLauncher(appOutDir) {
     rmSync(temporaryLauncher, { force: true })
     throw error
   }
+  setNormalIntegrity(launcherPath)
 
   return launcherPath
 }
