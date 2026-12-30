@@ -24,6 +24,11 @@ export interface EnsureDraftsReport {
   failed: Array<{ id: string; title: string; error: string }>
 }
 
+export interface EnsureSnapshotsReport {
+  repaired: number
+  failed: Array<{ id: string; error: string }>
+}
+
 interface MiniDraft {
   id: string
   title: string
@@ -142,6 +147,109 @@ export function ensureDraftsForPublishedArticles(
       for (let index = 0; index < section.items.length; index++) {
         processItems(section, undefined, section.items, index)
       }
+    }
+  }
+
+  return report
+}
+
+function publishedHtmlFiles(contentDir: string): Map<string, string> {
+  const files = new Map<string, string>()
+  try {
+    const manifest = readManifest(contentDir)
+    for (const section of manifest.sections) {
+      const items = [
+        ...(section.items ?? []),
+        ...(section.subsections ?? []).flatMap((subsection) => subsection.items ?? [])
+      ]
+      for (const item of items) {
+        if (item.type === 'article' && item.htmlFile) files.set(item.id, item.htmlFile)
+      }
+    }
+  } catch {
+    // A missing manifest is handled by the caller; fall back to draft.htmlFile.
+  }
+  return files
+}
+
+/**
+ * Restores the "published version" snapshot for drafts that lost it.
+ *
+ * A draft can have published HTML but no snapshot: older data, or a draft saved
+ * before the save route started preserving it. Without the snapshot the admin
+ * cannot discard unpublished changes. Rebuild it from the HTML that clients
+ * actually receive; existing snapshots and draft content are never touched.
+ */
+export function ensurePublishedSnapshotsFromHtml(
+  contentDir: string,
+  draftsDir: string
+): EnsureSnapshotsReport {
+  const report: EnsureSnapshotsReport = { repaired: 0, failed: [] }
+  if (!existsSync(draftsDir)) return report
+  const manifestFiles = publishedHtmlFiles(contentDir)
+
+  for (const file of readdirSync(draftsDir)) {
+    if (!file.endsWith('.json') || file.startsWith('.')) continue
+    const path = join(draftsDir, file)
+    let draft: (MiniDraft & Record<string, unknown>) | undefined
+    try {
+      draft = JSON.parse(readFileSync(path, 'utf8')) as typeof draft
+    } catch {
+      continue
+    }
+    if (
+      !draft?.id ||
+      draft.published !== true ||
+      !draft.publishedAt ||
+      draft.publishedSnapshot
+    ) {
+      continue
+    }
+
+    const manifestFile = manifestFiles.get(draft.id)
+    const htmlFile =
+      manifestFile && existsSync(join(contentDir, manifestFile))
+        ? manifestFile
+        : draft.htmlFile && existsSync(join(contentDir, draft.htmlFile))
+          ? draft.htmlFile
+          : undefined
+    if (!htmlFile) {
+      report.failed.push({
+        id: draft.id,
+        error: `Published HTML not found (${draft.htmlFile || 'no file'})`
+      })
+      continue
+    }
+
+    try {
+      const converted = htmlToArticleBlocks(
+        readFileSync(join(contentDir, htmlFile), 'utf8'),
+        { contentDir, idPrefix: draft.id }
+      )
+      if (converted.blocks.length === 0) {
+        report.failed.push({
+          id: draft.id,
+          error: `Published HTML has no editable blocks (${htmlFile})`
+        })
+        continue
+      }
+      const publishedSnapshot = {
+        title: converted.title || draft.title,
+        lead: converted.lead,
+        blocks: converted.blocks,
+        htmlFile
+      }
+      writeFileSync(
+        path,
+        JSON.stringify({ ...draft, publishedSnapshot }, null, 2),
+        'utf8'
+      )
+      report.repaired += 1
+    } catch (error) {
+      report.failed.push({
+        id: draft.id,
+        error: error instanceof Error ? error.message : String(error)
+      })
     }
   }
 

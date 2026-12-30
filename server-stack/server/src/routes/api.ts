@@ -362,6 +362,9 @@ export function createApiRouter(draftsDir: string, contentDir: string): Router {
       updatedAt: new Date().toISOString(),
       published: existing?.published ?? false,
       publishedAt: existing?.publishedAt ?? null,
+      // Saving unpublished edits must keep the last published version so
+      // "discard changes" can always restore it.
+      publishedSnapshot: existing?.publishedSnapshot,
       sectionId,
       sectionTitle: body.sectionTitle ?? existing?.sectionTitle ?? '',
       sectionIcon: body.sectionIcon ?? existing?.sectionIcon ?? 'book',

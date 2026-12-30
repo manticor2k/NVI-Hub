@@ -7,7 +7,10 @@ import { basePath, withBase } from './base-path.js'
 import { createApiRouter } from './routes/api.js'
 import { createAuthRouter } from './routes/auth.js'
 import { initAuth, isAuthConfigured } from './auth.js'
-import { ensureDraftsForPublishedArticles } from './publishedDrafts.js'
+import {
+  ensureDraftsForPublishedArticles,
+  ensurePublishedSnapshotsFromHtml
+} from './publishedDrafts.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -31,6 +34,16 @@ if (draftReport.created > 0) {
 }
 for (const failure of draftReport.failed) {
   console.warn(`Draft conversion failed for ${failure.id} (${failure.title}): ${failure.error}`)
+}
+
+// Older saves dropped the snapshot of the last published version, which made
+// "discard changes" fail. Rebuild missing snapshots from the published HTML.
+const snapshotReport = ensurePublishedSnapshotsFromHtml(CONTENT_DIR, DRAFTS_DIR)
+if (snapshotReport.repaired > 0) {
+  console.log(`Published-version snapshots restored: ${snapshotReport.repaired}`)
+}
+for (const failure of snapshotReport.failed) {
+  console.warn(`Snapshot restore failed for ${failure.id}: ${failure.error}`)
 }
 
 const PORT = Number(process.env.PORT ?? 3000)
