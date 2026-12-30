@@ -1,5 +1,5 @@
 {
-  "name": "nvi-knowhub-admin",
+  "name": "nvi-hub-admin",
   "version": "1.0.0",
   "description": "KnowHub admin panel — block-based article editor",
   "type": "module",

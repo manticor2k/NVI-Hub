@@ -62,7 +62,7 @@ tail -20 /var/log/nginx/error.log
 1. `admin/dist` не собран в активном релизе — после `npm run build` в `server-stack/admin` должны появиться `index.html` и папка `assets/`.
 2. `current` указывает на релиз, где сборка админки падала или не запускалась.
 3. nginx не может прочитать файлы — нужны права `chmod -R a+rX /opt/nvi-knowhub/releases`.
-4. в nginx для админки стоит `alias` + `try_files ... /nvi/knowhub/admin/index.html` — такая связка часто даёт 500. Используйте конфиг из `server-stack/nginx/apps.shikarno.space.knowhub.conf` без `try_files`.
+4. в nginx для админки стоит `alias` + `try_files ... /nvi/knowhub/admin/index.html` — такая связка часто даёт 500. Используйте конфиг из `docs/legacy/nginx/apps.shikarno.space.knowhub.conf` без `try_files`.
 
 Если `dist` отсутствует:
 

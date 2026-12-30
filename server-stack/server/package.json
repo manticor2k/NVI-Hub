@@ -1,5 +1,5 @@
 {
-  "name": "nvi-knowhub-server",
+  "name": "nvi-hub-server",
   "version": "1.0.0",
   "description": "KnowHub content server — serves static content + admin API",
   "type": "module",
