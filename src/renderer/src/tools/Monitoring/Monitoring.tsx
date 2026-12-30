@@ -10,8 +10,11 @@ import {
 import { ArrowPathIcon, XMarkIcon } from '../../components/Icons'
 import {
   compareMonitoringObjectsByDigits,
-  loadMonitoringSnapshot,
+  hydrateMonitoringSnapshot,
+  resetMonitoringSecrets,
   saveMonitoringSnapshot,
+  syncMonitoringSecrets,
+  type MonitoringSnapshot,
   type MonitoringObject
 } from './monitoringStorage'
 import { applyResolvedObjectKind, MONITORING_OBJECT_KIND_SUMMARY_LABELS } from './monitoringObjectKind'
@@ -167,11 +170,126 @@ const DEBUG_LAN_OBJECT_CODE = 'owl9999'
 const MONITORING_VIEW_MODE_KEY = 'monitoring-view-mode'
 const MONITORING_SUMMARY_STATS_KEY = 'monitoring-summary-stats'
 
-export function Monitoring({ screenActive = true }: { screenActive?: boolean }) {
+type MonitoringBootstrap =
+  | { status: 'loading' }
+  | { status: 'ready'; snapshot: MonitoringSnapshot }
+  | { status: 'error'; error: string }
+
+export function Monitoring({ screenActive = true }: { screenActive?: boolean }): React.ReactElement {
+  const [attempt, setAttempt] = useState(0)
+  const [bootstrap, setBootstrap] = useState<MonitoringBootstrap>({ status: 'loading' })
+  const [resetting, setResetting] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    setBootstrap({ status: 'loading' })
+    void hydrateMonitoringSnapshot().then((result) => {
+      if (cancelled) return
+      if (result.error) {
+        setBootstrap({ status: 'error', error: result.error })
+      } else {
+        setBootstrap({ status: 'ready', snapshot: result.snapshot })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [attempt])
+
+  const handleResetVault = async (): Promise<void> => {
+    if (
+      !window.confirm(
+        'Сбросить хранилище паролей OWL.Guard? Сохранённые пароли будут удалены, их придётся ввести заново.'
+      )
+    ) {
+      return
+    }
+    setResetting(true)
+    const result = await resetMonitoringSecrets()
+    setResetting(false)
+    if (!result.ok) {
+      setBootstrap({ status: 'error', error: result.error ?? 'Не удалось сбросить хранилище паролей.' })
+      return
+    }
+    setAttempt((value) => value + 1)
+  }
+
+  if (bootstrap.status === 'loading') {
+    return (
+      <article className="max-w-[64rem] pb-12">
+        <header className="mb-6">
+          <h1 className="m-0 text-[1.75rem] font-semibold tracking-[-0.028em] leading-[1.2] text-label-primary">
+            Мониторинг
+          </h1>
+        </header>
+        <p role="status" className="text-[14px] leading-relaxed text-label-secondary">
+          Загрузка защищённых настроек мониторинга…
+        </p>
+      </article>
+    )
+  }
+
+  if (bootstrap.status === 'error') {
+    return (
+      <article className="max-w-[64rem] pb-12">
+        <header className="mb-6">
+          <h1 className="m-0 text-[1.75rem] font-semibold tracking-[-0.028em] leading-[1.2] text-label-primary">
+            Мониторинг
+          </h1>
+        </header>
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-4 text-label-primary"
+        >
+          <p className="m-0 text-[14px] font-semibold">Мониторинг временно недоступен</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-label-secondary">{bootstrap.error}</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-label-secondary">
+            Старые пароли намеренно не удалены из локального хранилища, чтобы не потерять данные. Устраните
+            причину и повторите попытку. Если файл повреждён или ключ шифрования утерян, сбросьте хранилище и
+            введите пароли OWL.Guard заново.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAttempt((value) => value + 1)}
+              className="inline-flex items-center justify-center rounded-md bg-tint-blue px-3 py-2 text-[13px] font-semibold tracking-tight text-white shadow-sm transition-colors duration-200 hover:bg-tint-blue-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tint-blue/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-window"
+            >
+              Повторить
+            </button>
+            <button
+              type="button"
+              disabled={resetting}
+              onClick={() => void handleResetVault()}
+              className="inline-flex items-center justify-center rounded-md border border-surface-border px-3 py-2 text-[13px] font-semibold tracking-tight text-label-secondary transition-colors duration-200 hover:bg-white/[0.04] hover:text-label-primary disabled:cursor-default disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tint-blue/60"
+            >
+              {resetting ? 'Сброс…' : 'Сбросить хранилище'}
+            </button>
+          </div>
+        </div>
+      </article>
+    )
+  }
+
+  return <MonitoringTool screenActive={screenActive} initialSnapshot={bootstrap.snapshot} />
+}
+
+function MonitoringTool({
+  screenActive = true,
+  initialSnapshot
+}: {
+  screenActive?: boolean
+  initialSnapshot: MonitoringSnapshot
+}): React.ReactElement {
   const [snapshot, setSnapshot] = useState(() => {
-    const loaded = loadMonitoringSnapshot()
-    return { objects: loaded.objects.map(clearCachedMetricCounts).map(applyResolvedObjectKind) }
+    return {
+      objects: initialSnapshot.objects.map(clearCachedMetricCounts).map(applyResolvedObjectKind)
+    }
   })
+  const [secretsSaveError, setSecretsSaveError] = useState<string | null>(null)
+  const secretsKey = useMemo(
+    () => JSON.stringify(snapshot.objects.map((object) => [object.id, object.serverPassword])),
+    [snapshot.objects]
+  )
   const [viewMode, setViewMode] = useState<MonitoringViewMode>(() => {
     try {
       return window.localStorage.getItem(MONITORING_VIEW_MODE_KEY) === 'table' ? 'table' : 'cards'
@@ -347,6 +465,25 @@ export function Monitoring({ screenActive = true }: { screenActive?: boolean }) 
     saveMonitoringSnapshot(snapshot)
   }, [snapshot])
 
+  useEffect(() => {
+    let cancelled = false
+    const entries = JSON.parse(secretsKey) as Array<[string, string]>
+    const secrets: Record<string, string> = {}
+    for (const [id, password] of entries) {
+      if (password) secrets[id] = password
+    }
+
+    void syncMonitoringSecrets(secrets).then((result) => {
+      if (cancelled) return
+      setSecretsSaveError(
+        result.ok ? null : result.error ?? 'Не удалось сохранить пароли в защищённое хранилище.'
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [secretsKey])
+
   const saveObject = useCallback(
     (next: MonitoringObject, originalId?: string): boolean => {
       let saved = false
@@ -481,6 +618,15 @@ export function Monitoring({ screenActive = true }: { screenActive?: boolean }) 
             : 'Для работы инструмента необходимо подключиться к VPN'}
         </p>
       </header>
+
+      {secretsSaveError ? (
+        <div
+          role="alert"
+          className="mb-4 rounded-xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-[13px] leading-relaxed text-amber-100"
+        >
+          Пароли работают только до закрытия приложения: {secretsSaveError}
+        </div>
+      ) : null}
 
       <ObjectEditorModal
         editor={editor}

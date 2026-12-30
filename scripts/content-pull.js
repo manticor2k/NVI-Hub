@@ -2,13 +2,13 @@
 // Fetches the latest published content from SERVER_URL into resources/content/
 // Run before packaging so the bundled fallback content is up to date.
 // Usage: node scripts/content-pull.js
-//        KNOWHUB_SERVER_URL=https://myserver.com node scripts/content-pull.js
+//        NVI_HUB_SERVER_URL=https://myserver.com node scripts/content-pull.js
 
 const { mkdirSync, writeFileSync, readdirSync, unlinkSync } = require('fs')
 const { join, dirname } = require('path')
 
 const OUT_DIR = join(__dirname, '..', 'resources', 'content')
-const SERVER_URL = (process.env.KNOWHUB_SERVER_URL ?? 'https://YOUR_SERVER').replace(/\/$/, '')
+const SERVER_URL = (process.env.NVI_HUB_SERVER_URL ?? 'https://YOUR_SERVER').replace(/\/$/, '')
 
 async function download(url, dest) {
   const res = await fetch(url)

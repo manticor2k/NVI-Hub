@@ -2,7 +2,9 @@ import type {
   MonitoringCameraStream,
   MonitoringGuardDevice,
   MonitoringLocation,
-  MonitoringMegaphone
+  MonitoringMegaphone,
+  MonitoringSecrets,
+  MonitoringSecretsReplaceResult
 } from '@shared/api'
 
 export type MonitoringObjectKind = 'auto' | 'drilling' | 'tkrs'
@@ -467,7 +469,7 @@ function normalizeObjects(value: unknown): MonitoringObject[] {
   return objects.sort(compareMonitoringObjectsByDigits)
 }
 
-export function loadMonitoringSnapshot(): MonitoringSnapshot {
+function readStoredMonitoringSnapshot(): MonitoringSnapshot {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return { ...DEFAULT }
@@ -481,10 +483,155 @@ export function loadMonitoringSnapshot(): MonitoringSnapshot {
   }
 }
 
-export function saveMonitoringSnapshot(snapshot: MonitoringSnapshot): void {
+/**
+ * Strip every secret before writing to localStorage. Device passwords arrive
+ * from OWL.Guard with the device list; they are intentionally not cached.
+ */
+export function sanitizeMonitoringSnapshotForStorage(snapshot: MonitoringSnapshot): MonitoringSnapshot {
+  return {
+    objects: snapshot.objects.map((object) => {
+      const safeObject = { ...object, serverPassword: '' }
+      delete safeObject.guardDevices
+      delete safeObject.devicesOnline
+      delete safeObject.devicesOnlineIds
+      return safeObject
+    })
+  }
+}
+
+export function loadMonitoringSnapshot(): MonitoringSnapshot {
+  return sanitizeMonitoringSnapshotForStorage(readStoredMonitoringSnapshot())
+}
+
+/** Server passwords found in legacy localStorage snapshots (one-time migration). */
+export function collectLegacyServerPasswords(snapshot: MonitoringSnapshot): MonitoringSecrets {
+  const secrets: MonitoringSecrets = {}
+  for (const object of snapshot.objects) {
+    if (object.serverPassword) secrets[object.id] = object.serverPassword
+  }
+  return secrets
+}
+
+export function mergeMonitoringServerPasswords(
+  snapshot: MonitoringSnapshot,
+  secrets: MonitoringSecrets
+): MonitoringSnapshot {
+  return {
+    objects: snapshot.objects.map((object) => ({
+      ...object,
+      serverPassword: secrets[object.id] ?? ''
+    }))
+  }
+}
+
+export function saveMonitoringSnapshot(snapshot: MonitoringSnapshot): boolean {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizeMonitoringSnapshotForStorage(snapshot)))
+    return true
   } catch {
     // storage unavailable - ignore
+    return false
+  }
+}
+
+export interface MonitoringSnapshotHydration {
+  snapshot: MonitoringSnapshot
+  error?: string
+}
+
+/**
+ * Load object metadata without secrets, then restore server passwords from the
+ * main-process vault. Legacy plaintext server passwords are imported once into
+ * the vault and only afterwards removed from localStorage.
+ */
+export async function hydrateMonitoringSnapshot(): Promise<MonitoringSnapshotHydration> {
+  const stored = readStoredMonitoringSnapshot()
+  const metadata = sanitizeMonitoringSnapshotForStorage(stored)
+  const api = window.api
+  if (!api?.monitoringSecretsRead || !api.monitoringSecretsReplace) {
+    return {
+      snapshot: metadata,
+      error: 'Защищённое хранилище паролей доступно только в приложении NVI Hub.'
+    }
+  }
+
+  try {
+    const vaultResult = await api.monitoringSecretsRead()
+    if (!vaultResult.ok) {
+      return { snapshot: metadata, error: vaultResult.error ?? 'Не удалось открыть хранилище паролей.' }
+    }
+
+    const secrets: MonitoringSecrets = { ...(vaultResult.secrets ?? {}) }
+    let migrated = false
+    for (const [id, password] of Object.entries(collectLegacyServerPasswords(stored))) {
+      if (!secrets[id]) {
+        secrets[id] = password
+        migrated = true
+      }
+    }
+
+    if (migrated) {
+      const saveResult = await api.monitoringSecretsReplace(secrets)
+      if (!saveResult.ok) {
+        return {
+          snapshot: metadata,
+          error: saveResult.error ?? 'Не удалось перенести пароли в защищённое хранилище.'
+        }
+      }
+    }
+
+    // Vault is now authoritative: remove legacy plaintext server/device passwords.
+    if (!saveMonitoringSnapshot(metadata)) {
+      return {
+        snapshot: metadata,
+        error:
+          'Пароли перенесены в защищённое хранилище, но старую локальную копию удалить не удалось. Освободите место или исправьте доступ к localStorage и повторите.'
+      }
+    }
+
+    return {
+      snapshot: mergeMonitoringServerPasswords(metadata, secrets)
+    }
+  } catch (error) {
+    return {
+      snapshot: metadata,
+      error: error instanceof Error ? error.message : 'Не удалось открыть хранилище паролей.'
+    }
+  }
+}
+
+/** Keep only object passwords in the vault, removing entries for deleted objects. */
+export async function syncMonitoringSecrets(
+  secrets: MonitoringSecrets
+): Promise<MonitoringSecretsReplaceResult> {
+  const api = window.api
+  if (!api?.monitoringSecretsReplace) {
+    return { ok: false, error: 'Защищённое хранилище паролей недоступно.' }
+  }
+
+  try {
+    return await api.monitoringSecretsReplace(secrets)
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Не удалось сохранить пароли.'
+    }
+  }
+}
+
+/** Explicit recovery action for an unreadable vault. Does not touch legacy localStorage. */
+export async function resetMonitoringSecrets(): Promise<MonitoringSecretsReplaceResult> {
+  const api = window.api
+  if (!api?.monitoringSecretsReset) {
+    return { ok: false, error: 'Сброс хранилища паролей недоступен.' }
+  }
+
+  try {
+    return await api.monitoringSecretsReset()
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'Не удалось сбросить хранилище паролей.'
+    }
   }
 }

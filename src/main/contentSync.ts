@@ -1,6 +1,6 @@
 /**
  * Seeds and syncs knowledge-base HTML into userData/content from
- * KNOWHUB_SERVER_URL; exposes getManifest / getArticleHtml for IPC.
+ * NVI_HUB_SERVER_URL; exposes getManifest / getArticleHtml for IPC.
  */
 import { app, BrowserWindow, net } from 'electron'
 import { join, dirname } from 'path'
@@ -20,10 +20,10 @@ let contentSyncTimer: ReturnType<typeof setInterval> | null = null
 let contentSyncInFlight = false
 
 function serverUrl(): string | null {
-  const raw = process.env['KNOWHUB_SERVER_URL']?.trim()
+  const raw = process.env['NVI_HUB_SERVER_URL']?.trim()
   if (!raw) {
     if (app.isPackaged) {
-      logger.error('Content sync: KNOWHUB_SERVER_URL is not set in packaged build')
+      logger.error('Content sync: NVI_HUB_SERVER_URL is not set in packaged build')
       return null
     }
     return 'http://localhost:3000'
@@ -32,12 +32,15 @@ function serverUrl(): string | null {
   if (app.isPackaged) {
     try {
       const parsed = new URL(raw)
-      if (parsed.protocol !== 'https:') {
+      const localHttp =
+        parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
+      if (parsed.protocol !== 'https:' && !localHttp) {
         logger.error(`Content sync: packaged builds require HTTPS server URL, got ${parsed.protocol}`)
         return null
       }
     } catch {
-      logger.error(`Content sync: invalid KNOWHUB_SERVER_URL: ${raw}`)
+      logger.error(`Content sync: invalid NVI_HUB_SERVER_URL: ${raw}`)
       return null
     }
   }

@@ -68,6 +68,9 @@ const api: ElectronAPI = {
     ipcRenderer.invoke('monitoring:fetch-megaphone-statuses', request),
   monitoringFetchDevices: (request) => ipcRenderer.invoke('monitoring:fetch-devices', request),
   monitoringProbeDevices: (request) => ipcRenderer.invoke('monitoring:probe-devices', request),
+  monitoringSecretsRead: () => ipcRenderer.invoke('monitoring:secrets-read'),
+  monitoringSecretsReplace: (secrets) => ipcRenderer.invoke('monitoring:secrets-replace', secrets),
+  monitoringSecretsReset: () => ipcRenderer.invoke('monitoring:secrets-reset'),
 
   discoveryScan: () => ipcRenderer.invoke('discovery:scan'),
   discoveryWatch: () => ipcRenderer.invoke('discovery:watch'),

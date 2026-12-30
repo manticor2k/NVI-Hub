@@ -25,31 +25,24 @@ const EMPTY_SHARES: Record<MonitoringObjectHealth, number> = {
   offline: 0
 }
 
-function sharesFromCounts(counts: HealthCounts): Record<MonitoringObjectHealth, number> {
-  return {
-    online: counts.online,
-    problems: counts.problems,
-    offline: counts.offline
-  }
-}
-
 function DonutChart({ counts }: { counts: HealthCounts }) {
   const [shares, setShares] = useState(EMPTY_SHARES)
   const total = Math.max(counts.total, 1)
+  const { offline, online, problems } = counts
   let offset = 0
 
   useEffect(() => {
     let inner = 0
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => {
-        setShares(sharesFromCounts(counts))
+        setShares({ online, problems, offline })
       })
     })
     return () => {
       window.cancelAnimationFrame(outer)
       window.cancelAnimationFrame(inner)
     }
-  }, [counts.offline, counts.online, counts.problems, counts.total])
+  }, [offline, online, problems])
 
   return (
     <svg viewBox="0 0 36 36" className="h-[4.75rem] w-[4.75rem] -rotate-90" aria-hidden>

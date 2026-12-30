@@ -12,6 +12,7 @@ import { setupUpdater, isQuittingForUpdate, suppressInstallOnQuit } from './upda
 import { setupContentSync, getManifest, getArticleHtml } from './contentSync'
 import { setupWinbox } from './winbox'
 import { setupMonitoring } from './monitoring'
+import { setupMonitoringSecrets } from './monitoringSecrets'
 import { setupDiscovery, shutdownDiscovery } from './discovery'
 import { isAllowedAppNavigation, isAllowedExternalUrl } from './safe'
 import { logger, setupProcessErrorHandlers } from './logger'
@@ -265,6 +266,7 @@ function registerIpcHandlers(): void {
 
   setupWinbox()
   setupMonitoring()
+  setupMonitoringSecrets()
   setupDiscovery()
 }
 
@@ -318,7 +320,7 @@ function requestQuit(): void {
 if (gotTheLock) {
   app.whenReady().then(() => {
     if (process.platform === 'win32') {
-      app.setAppUserModelId('com.nvi.knowhub')
+      app.setAppUserModelId('com.nvi.hub')
     }
 
     registerIpcHandlers()

@@ -33,7 +33,7 @@ export function LoginScreen({ onLoggedIn }: Props): React.ReactElement {
         className="relative z-[1] admin-card w-full max-w-sm px-8 py-10"
       >
         <h1 className="text-[17px] font-semibold text-label-primary tracking-tight text-center">
-          NVI KnowHub
+          NVI Hub
         </h1>
         <p className="mt-1 text-[13px] text-label-secondary text-center">Админ-панель</p>
 

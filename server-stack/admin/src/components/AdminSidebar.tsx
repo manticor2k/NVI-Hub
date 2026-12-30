@@ -513,7 +513,7 @@ export function AdminSidebar({
   return (
     <aside className="admin-sidebar">
       <header className="admin-sidebar-brand shrink-0">
-        <div className="text-[15px] font-semibold tracking-tight text-label-primary">KnowHub Admin</div>
+        <div className="text-[15px] font-semibold tracking-tight text-label-primary">NVI Hub Admin</div>
         <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-tint-blue">
           редактор инструкций
         </div>

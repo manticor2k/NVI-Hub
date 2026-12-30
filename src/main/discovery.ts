@@ -659,7 +659,7 @@ async function describeWatchDevice(ip: string, location: string): Promise<void> 
   if (!watch || !xml) return
   const extra = parseUpnpDeviceDescription(xml)
   const matches = [...watch.devices.values()].filter((device) => device.online && device.ip === ip)
-  const extraMac = usableMac(extra.mac)
+  const extraMac = extra.mac ? usableMac(extra.mac) : ''
   const current =
     (extraMac ? matches.find((device) => usableMac(device.mac) === extraMac) : undefined) ??
     (matches.length === 1 ? matches[0] : undefined)

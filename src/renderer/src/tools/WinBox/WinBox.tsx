@@ -51,7 +51,7 @@ export function WinBox() {
           <aside className="rounded-xl border border-amber-500/25 bg-amber-500/8 px-4 py-3 space-y-2">
             <p className="m-0 text-[14px] text-amber-400 leading-relaxed">
               WinBox не найден в приложении. Нажмите «Загрузить» — файл сохранится в данные
-              пользователя и не пропадёт после обновления KnowHub.
+              пользователя и не пропадёт после обновления NVI Hub.
             </p>
             <button
               type="button"

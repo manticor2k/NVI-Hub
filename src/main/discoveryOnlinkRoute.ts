@@ -17,7 +17,7 @@ import { logger } from './logger'
 
 const execFileAsync = promisify(execFile)
 const ONLINK_ROUTE_METRIC = 9000
-export const ROUTE_TASK_NAME = 'NVI KnowHub Route'
+export const ROUTE_TASK_NAME = 'NVI Hub Route'
 const ROUTE_DENIED =
   'Не удалось искать 192.168.0.0, 192.168.1.0 и 192.168.3.152: не подтверждены права администратора.'
 

@@ -1,4 +1,4 @@
-# NVI KnowHub — server stack
+# NVI Hub — server stack
 
 Backend и админка для контента desktop-приложения: Express API, BlockNote admin SPA, nginx, Docker.
 
@@ -25,4 +25,4 @@ cd admin && npm install && npm run dev
 Подробности окружения — в `server/.env.example` / корневом `server-stack/.env.example`.
 
 
-Desktop-приложение ходит на `{KNOWHUB_SERVER_URL}/content/manifest.json` и каталог `/releases/` для автообновлений.
+Desktop-приложение ходит на `{NVI_HUB_SERVER_URL}/content/manifest.json` и каталог `/releases/` для автообновлений.

@@ -1,4 +1,6 @@
-# Памятка по серверу KnowHub
+# Памятка по серверу NVI Hub (наследие исходного проекта)
+
+> Пример ниже описывает инфраструктуру исходного NVI KnowHub на `apps.shikarno.space`. Это не production-конфигурация форка NVI Hub: используйте собственный домен, пути и значения `NVI_HUB_*`.
 
 Памятка для установки без Docker на `apps.shikarno.space`, где KnowHub опубликован по пути `/nvi/knowhub`.
 
@@ -13,7 +15,7 @@
 Для desktop-приложения значение переменной должно быть:
 
 ```bash
-KNOWHUB_SERVER_URL=https://apps.shikarno.space/nvi/knowhub
+NVI_HUB_SERVER_URL=https://hub.example.nvi
 ```
 
 ## Где что хранится на сервере
@@ -119,4 +121,3 @@ curl -I https://apps.shikarno.space/nvi/knowhub/admin/
 curl -I https://apps.shikarno.space/nvi/knowhub/content/manifest.json
 curl -I https://apps.shikarno.space/nvi/knowhub/releases/
 ```
-

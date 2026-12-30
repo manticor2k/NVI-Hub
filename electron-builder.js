@@ -1,6 +1,6 @@
 /**
  * electron-builder packaging: platform targets, extraResources,
- * and publish URL derived from KNOWHUB_* env vars.
+ * and publish URL derived from NVI_HUB_* env vars.
  */
 const { readFileSync, existsSync } = require('fs')
 const { join } = require('path')
@@ -35,27 +35,27 @@ function loadDotEnv() {
 function resolveReleasesUrl() {
   loadDotEnv()
 
-  const explicit = process.env.KNOWHUB_RELEASES_URL?.replace(/\/+$/, '')
+  const explicit = process.env.NVI_HUB_RELEASES_URL?.replace(/\/+$/, '')
   if (explicit) {
     if (!/^https:\/\//i.test(explicit)) {
-      throw new Error('[electron-builder] KNOWHUB_RELEASES_URL must be an https:// URL')
+      throw new Error('[electron-builder] NVI_HUB_RELEASES_URL must be an https:// URL')
     }
     return `${explicit}/`
   }
 
-  const server = process.env.KNOWHUB_SERVER_URL?.replace(/\/+$/, '')
+  const server = process.env.NVI_HUB_SERVER_URL?.replace(/\/+$/, '')
   if (!server) {
     throw new Error(
-      '[electron-builder] KNOWHUB_SERVER_URL is required for packaging (set it in .env)'
+      '[electron-builder] NVI_HUB_SERVER_URL is required for packaging (set it in .env)'
     )
   }
   if (!/^https:\/\//i.test(server) && !/^http:\/\/localhost(?::\d+)?$/i.test(server)) {
     throw new Error(
-      '[electron-builder] KNOWHUB_SERVER_URL must be https:// (or http://localhost for local packaging tests)'
+      '[electron-builder] NVI_HUB_SERVER_URL must be https:// (or http://localhost for local packaging tests)'
     )
   }
   if (/YOUR_SERVER/i.test(server)) {
-    throw new Error('[electron-builder] KNOWHUB_SERVER_URL still contains YOUR_SERVER placeholder')
+    throw new Error('[electron-builder] NVI_HUB_SERVER_URL still contains YOUR_SERVER placeholder')
   }
 
   return `${server}/releases/`
@@ -73,8 +73,8 @@ if (!existsSync(winboxExe)) {
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
-  appId: 'com.nvi.knowhub',
-  productName: 'NVI KnowHub',
+  appId: 'com.nvi.hub',
+  productName: 'NVI Hub',
   copyright: 'Copyright © NVI',
   asar: true,
   // Chromium UI strings (file dialogs, menus). en-US is the built-in fallback pack.
@@ -121,7 +121,7 @@ module.exports = {
     installerHeaderIcon: 'build/icon.ico',
     createDesktopShortcut: 'always',
     createStartMenuShortcut: true,
-    shortcutName: 'NVI KnowHub'
+    shortcutName: 'NVI Hub'
   },
   mac: {
     category: 'public.app-category.reference',

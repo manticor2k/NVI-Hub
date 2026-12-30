@@ -158,7 +158,7 @@ export function Sidebar(): React.ReactElement {
                 {BRAND_SUBTITLE}
               </span>
               <span className="col-start-1 row-start-1 self-center font-brand text-[27px] font-bold leading-[1.05] tracking-[0.02em] text-white whitespace-nowrap">
-                KnowHub
+                NVI Hub
               </span>
             </div>
             <div className="text-[10px] font-semibold uppercase tracking-[0.12em] leading-tight text-tint-blue whitespace-nowrap">

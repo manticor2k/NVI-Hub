@@ -1,6 +1,6 @@
 /**
  * electron-vite config: main / preload / renderer entries, path aliases,
- * and compile-time KNOWHUB_SERVER_URL for the main process.
+ * and compile-time NVI_HUB_SERVER_URL for the main process.
  */
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
@@ -15,7 +15,7 @@ export default defineConfig({
       lib: { entry: resolve('src/main/index.ts') }
     },
     define: {
-      'process.env.KNOWHUB_SERVER_URL': JSON.stringify(env.KNOWHUB_SERVER_URL || '')
+      'process.env.NVI_HUB_SERVER_URL': JSON.stringify(env.NVI_HUB_SERVER_URL || '')
     },
     plugins: [externalizeDepsPlugin()]
   },

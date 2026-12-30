@@ -112,7 +112,9 @@ function decodeUtf16Le(bytes: Buffer): string {
 
 function cleanControls(text: string): string {
   return text
+    // eslint-disable-next-line no-control-regex -- control characters are deliberately stripped from decoded network text
     .replace(/\u0000/g, '')
+    // eslint-disable-next-line no-control-regex -- same cleanup for the remaining C0 control range
     .replace(/[\u0001-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/\uFFFD/g, '')
 }

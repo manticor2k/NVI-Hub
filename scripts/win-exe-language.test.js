@@ -9,8 +9,8 @@ describe('useRussianVersionLanguage', () => {
         lang: 1033,
         codepage: UNICODE,
         values: {
-          FileDescription: 'NVI KnowHub',
-          ProductName: 'NVI KnowHub',
+          FileDescription: 'NVI Hub',
+          ProductName: 'NVI Hub',
           LegalCopyright: 'Copyright © NVI'
         }
       }
@@ -29,8 +29,8 @@ describe('useRussianVersionLanguage', () => {
       { lang: RUSSIAN, codepage: UNICODE }
     ])
     expect(readBack[0].getStringValues({ lang: RUSSIAN, codepage: UNICODE })).toMatchObject({
-      FileDescription: 'NVI KnowHub',
-      ProductName: 'NVI KnowHub',
+      FileDescription: 'NVI Hub',
+      ProductName: 'NVI Hub',
       LegalCopyright: 'Copyright © NVI'
     })
   })

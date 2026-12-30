@@ -4,6 +4,8 @@
  */
 import { autoUpdater } from 'electron-updater'
 import { app, BrowserWindow, ipcMain, net } from 'electron'
+import { existsSync } from 'fs'
+import { join } from 'path'
 
 import { logger } from './logger'
 import { installParallelUpdateDownloader } from './parallelDownload'
@@ -61,6 +63,11 @@ export function setupUpdater(window: BrowserWindow): void {
   targetWindow = window
 
   if (!app.isPackaged) return
+  if (!existsSync(join(process.resourcesPath, 'app-update.yml'))) {
+    // `electron-builder --dir` intentionally does not produce this file. Release installers do.
+    logger.info('Updater: app-update.yml not found; skipping update checks for this unpacked build')
+    return
+  }
 
   if (!ipcRegistered) {
     ipcRegistered = true

@@ -230,6 +230,20 @@ export interface MonitoringDeviceProbeResult {
   error?: string
 }
 
+/** Server passwords live in the OS-encrypted vault in the main process, never in localStorage. */
+export type MonitoringSecrets = Record<string, string>
+
+export interface MonitoringSecretsResult {
+  ok: boolean
+  secrets?: MonitoringSecrets
+  error?: string
+}
+
+export interface MonitoringSecretsReplaceResult {
+  ok: boolean
+  error?: string
+}
+
 export interface ElectronAPI {
   getManifest(): Promise<ContentManifest | null>
   getArticleHtml(htmlFile: string): Promise<string | null>
@@ -261,6 +275,9 @@ export interface ElectronAPI {
   monitoringFetchMegaphoneStatuses(request: MonitoringAuthRequest): Promise<MonitoringMegaphoneStatusesResult>
   monitoringFetchDevices(request: MonitoringAuthRequest): Promise<MonitoringDevicesResult>
   monitoringProbeDevices(request: MonitoringDeviceProbeRequest): Promise<MonitoringDeviceProbeResult>
+  monitoringSecretsRead(): Promise<MonitoringSecretsResult>
+  monitoringSecretsReplace(secrets: MonitoringSecrets): Promise<MonitoringSecretsReplaceResult>
+  monitoringSecretsReset(): Promise<MonitoringSecretsReplaceResult>
   discoveryScan(): Promise<DiscoveryScanResult>
   discoveryWatch(): Promise<DiscoveryScanResult>
   discoveryCancel(): Promise<{ ok: boolean }>
