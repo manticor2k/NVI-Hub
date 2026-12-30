@@ -22,7 +22,22 @@ resources/content/*.html
 
 # ─── Environment variables (contain secrets) ──────────────────────────────────
 .env
+.env.*
+!.env.example
 server-stack/.env
+server-stack/.env.*
+!server-stack/.env.example
+
+# ─── Local application data, secrets, logs and databases (never publish) ─────
+UserAppData*/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*.pem
+*.key
+*.pfx
+*.ovpn
 
 # ─── Server runtime data (Docker volume mount) ────────────────────────────────
 server-stack/data/
