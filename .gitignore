@@ -54,6 +54,12 @@ UserAppData*/
 *.sstp
 *.sswan
 *.protonvpn
+wg*.conf
+wireguard*.conf
+openvpn*.conf
+xray*.json
+v2ray*.json
+sing-box*.json
 
 # ─── Server runtime data (Docker volume mount) ────────────────────────────────
 server-stack/data/
