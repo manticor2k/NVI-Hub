@@ -37,7 +37,23 @@ UserAppData*/
 *.pem
 *.key
 *.pfx
+
+# ─── VPN client profiles, keys and certificates (never publish) ───────────────
 *.ovpn
+*.wg
+*.mobileconfig
+*.kdbx
+*.crt
+*.cer
+*.der
+*.p12
+*.csr
+*.jks
+*.keystore
+*.ppk
+*.sstp
+*.sswan
+*.protonvpn
 
 # ─── Server runtime data (Docker volume mount) ────────────────────────────────
 server-stack/data/
