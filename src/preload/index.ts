@@ -48,6 +48,9 @@ const api: ElectronAPI = {
 
   openExternal: (url: string) => ipcRenderer.invoke('shell:open-external', url),
 
+  saveArticleAttachment: (dataUrl, fileName) =>
+    ipcRenderer.invoke('content:save-attachment', dataUrl, fileName),
+
   winboxOpen: () => ipcRenderer.invoke('winbox:open'),
   winboxGetLocalStatus: () => ipcRenderer.invoke('winbox:get-local-status'),
   winboxCheckUpdate: () => ipcRenderer.invoke('winbox:check-update'),

@@ -1,11 +1,45 @@
 {
-  "version": 61,
+  "version": 62,
   "sections": [
     {
       "id": "instructions",
       "title": "Инструкции",
       "icon": "book",
       "subsections": [
+        {
+          "id": "getting-started",
+          "title": "Начало работы",
+          "items": [
+            {
+              "id": "obsidian-fd6eddaa5435",
+              "title": "VPN: установка и подключение",
+              "type": "article",
+              "htmlFile": "vpn-ustanovka-i-podklyuchenie.html",
+              "version": 1
+            },
+            {
+              "id": "obsidian-7cc3e3ac07ab",
+              "title": "Ежедневные отчёты и журналы",
+              "type": "article",
+              "htmlFile": "ezhednevnye-otchyoty-i-zhurnaly.html",
+              "version": 1
+            },
+            {
+              "id": "obsidian-733fc86022ff",
+              "title": "Модели, образы и конфигурации",
+              "type": "article",
+              "htmlFile": "modeli-obrazy-i-konfiguratsii.html",
+              "version": 1
+            },
+            {
+              "id": "obsidian-14f7ed8d801a",
+              "title": "Распаковка конфигураций, моделей и образов",
+              "type": "article",
+              "htmlFile": "raspakovka-konfiguratsiy-modeley-i-obrazov.html",
+              "version": 1
+            }
+          ]
+        },
         {
           "id": "mikrotik",
           "title": "MikroTik",
@@ -37,18 +71,82 @@
               "type": "article",
               "htmlFile": "mantbox-ax-15s.html",
               "version": 2
+            },
+            {
+              "id": "obsidian-8be60e679036",
+              "title": "Первоначальная настройка MikroTik LTE",
+              "type": "article",
+              "htmlFile": "pervonachalnaya-nastroyka-mikrotik-lte.html",
+              "version": 1
+            },
+            {
+              "id": "obsidian-aff211a12bc2",
+              "title": "LTE: качество сигнала и контроль связи",
+              "type": "article",
+              "htmlFile": "lte-kachestvo-signala-i-kontrol-svyazi.html",
+              "version": 1
             }
           ]
         },
         {
           "id": "server",
-          "title": "Сервер",
-          "items": []
+          "title": "Сервер и гард",
+          "items": [
+            {
+              "id": "obsidian-bccc2565abae",
+              "title": "Настройка сети сервера",
+              "type": "article",
+              "htmlFile": "nastroyka-seti-servera.html",
+              "version": 1
+            },
+            {
+              "id": "obsidian-c6d862655193",
+              "title": "Docker: запуск и остановка гарда",
+              "type": "article",
+              "htmlFile": "docker-zapusk-i-ostanovka-garda.html",
+              "version": 1
+            },
+            {
+              "id": "obsidian-54ae0db46e67",
+              "title": "Docker: диагностика ошибок",
+              "type": "article",
+              "htmlFile": "docker-diagnostika-oshibok.html",
+              "version": 1
+            },
+            {
+              "id": "obsidian-fded3720ff75",
+              "title": "ГТИ: подключение телеметрии",
+              "type": "article",
+              "htmlFile": "gti-podklyuchenie-telemetrii.html",
+              "version": 1
+            }
+          ]
+        },
+        {
+          "id": "montazh",
+          "title": "Монтаж и оборудование",
+          "items": [
+            {
+              "id": "obsidian-609ef9d9c63b",
+              "title": "Сборка и монтаж оборудования в климатическом шкафу",
+              "type": "article",
+              "htmlFile": "sborka-i-montazh-oborudovaniya-v-klimaticheskom-shkafu.html",
+              "version": 1
+            }
+          ]
         },
         {
           "id": "kamery",
           "title": "Камеры",
-          "items": []
+          "items": [
+            {
+              "id": "obsidian-46ac573c78ee",
+              "title": "Настройка камер",
+              "type": "article",
+              "htmlFile": "nastroyka-kamer.html",
+              "version": 1
+            }
+          ]
         },
         {
           "id": "rupory",

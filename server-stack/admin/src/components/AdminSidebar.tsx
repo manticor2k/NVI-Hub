@@ -32,6 +32,7 @@ interface Props {
   onSelectTarget: (target: SectionTarget) => void
   onSelectArticle: (id: string) => void
   onNewArticle: () => void
+  onArticleMoved: (id: string, target: SectionTarget) => void
 }
 
 function matchesQuery(text: string, q: string): boolean {
@@ -91,7 +92,8 @@ export function AdminSidebar({
   refreshKey,
   onSelectTarget,
   onSelectArticle,
-  onNewArticle
+  onNewArticle,
+  onArticleMoved
 }: Props): React.ReactElement {
   const [manifest, setManifest] = useState<Manifest | null>(null)
   const [articles, setArticles] = useState<ArticleMeta[]>([])
@@ -106,6 +108,9 @@ export function AdminSidebar({
   const [dragArticleOverId, setDragArticleOverId] = useState<string | null>(null)
   const [dragSubId, setDragSubId] = useState<string | null>(null)
   const [dragSubOverId, setDragSubOverId] = useState<string | null>(null)
+  const [obsidianConfigured, setObsidianConfigured] = useState(false)
+  const [obsidianImporting, setObsidianImporting] = useState(false)
+  const [obsidianMessage, setObsidianMessage] = useState<string | null>(null)
 
   const query = search.trim().toLowerCase()
   const confirm = useConfirm()
@@ -119,6 +124,13 @@ export function AdminSidebar({
   }, [])
 
   useEffect(() => { void loadManifest() }, [loadManifest])
+
+  useEffect(() => {
+    api
+      .getObsidianStatus()
+      .then((status) => setObsidianConfigured(status.configured))
+      .catch(() => setObsidianConfigured(false))
+  }, [])
 
   useEffect(() => {
     setArticlesLoading(true)
@@ -374,6 +386,68 @@ export function AdminSidebar({
     })
   }
 
+  const moveArticle = async (
+    articleId: string,
+    section: Section,
+    sub: Subsection | null
+  ): Promise<void> => {
+    const target: SectionTarget = {
+      sectionId: section.id,
+      sectionTitle: section.title,
+      sectionIcon: section.icon ?? 'book',
+      subsectionId: sub?.id,
+      subsectionTitle: sub?.title
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await api.moveArticle(articleId, target)
+      setArticles((prev) =>
+        prev.map((article) =>
+          article.id === articleId
+            ? {
+                ...article,
+                sectionId: target.sectionId,
+                subsectionId: target.subsectionId ?? ''
+              }
+            : article
+        )
+      )
+      await loadManifest()
+      setExpanded((prev) => new Set([...prev, divisionExpandKey(section.id, sub?.id ?? null)]))
+      onArticleMoved(articleId, target)
+    } catch {
+      setError('Ошибка перемещения статьи')
+      const fresh = await api.listArticles()
+      setArticles(fresh)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleObsidianImport = async (): Promise<void> => {
+    setObsidianImporting(true)
+    setObsidianMessage(null)
+    try {
+      const report = await api.importObsidian()
+      const parts = [
+        `создано ${report.created}`,
+        `обновлено ${report.updated}`,
+        `без изменений ${report.unchanged}`
+      ]
+      if (report.removed) parts.push(`удалено ${report.removed}`)
+      if (report.conflicts.length) parts.push(`конфликтов ${report.conflicts.length}`)
+      if (report.errors.length) parts.push(`ошибок ${report.errors.length}`)
+      setObsidianMessage(`Obsidian: ${parts.join(', ')}`)
+      await loadManifest()
+      setArticles(await api.listArticles())
+    } catch (e) {
+      setObsidianMessage((e as Error).message)
+    } finally {
+      setObsidianImporting(false)
+    }
+  }
+
   const selectDivision = ({ section, sub }: NavDivision): void => {
     const expandKey = divisionExpandKey(section.id, sub?.id ?? null)
     setExpanded((prev) => new Set([...prev, expandKey]))
@@ -465,6 +539,7 @@ export function AdminSidebar({
                   onDragEnd={() => {
                     setDragArticleId(null)
                     setDragArticleOverId(null)
+                    setDragSubOverId(null)
                   }}
                   onClick={(e) => e.stopPropagation()}
                   className="admin-drag-handle !p-0.5"
@@ -603,6 +678,11 @@ export function AdminSidebar({
                       className={`group admin-nav-item admin-nav-item--idle ${isSubDragging ? 'admin-dragging' : ''} ${isSubDragOver ? 'admin-drag-over' : ''}`}
                       onClick={() => toggleExpand(expandKey)}
                       onDragOver={(e) => {
+                        if (dragArticleId && !query && !isRenaming) {
+                          e.preventDefault()
+                          setDragSubOverId(sub.id)
+                          return
+                        }
                         if (!dragSubId || query || isRenaming) return
                         e.preventDefault()
                         setDragSubOverId(sub.id)
@@ -612,6 +692,14 @@ export function AdminSidebar({
                       }}
                       onDrop={(e) => {
                         e.preventDefault()
+                        if (dragArticleId && !query && !isRenaming) {
+                          const articleId = dragArticleId
+                          setDragArticleId(null)
+                          setDragArticleOverId(null)
+                          setDragSubOverId(null)
+                          void moveArticle(articleId, section, sub)
+                          return
+                        }
                         if (!dragSubId || query || isRenaming) return
                         void reorderSubsections(dragSubId, sub.id)
                         setDragSubId(null)
@@ -761,6 +849,25 @@ export function AdminSidebar({
                     Добавить раздел
                   </button>
                 ))}
+
+              {obsidianConfigured && (
+                <div className="mx-3 mt-3 border-t border-surface-border/60 px-1 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => void handleObsidianImport()}
+                    disabled={obsidianImporting}
+                    className="admin-btn-ghost text-[11px] text-label-secondary hover:text-tint-blue disabled:opacity-50"
+                    title="Сервер прочитает смонтированную папку Obsidian. Правки статей из админки и ручные перемещения не перезаписываются."
+                  >
+                    {obsidianImporting ? 'Чтение Obsidian…' : 'Импортировать из Obsidian'}
+                  </button>
+                  {obsidianMessage && (
+                    <p className="mt-1 text-[10px] leading-snug text-label-tertiary break-words">
+                      {obsidianMessage}
+                    </p>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>

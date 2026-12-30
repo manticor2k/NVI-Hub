@@ -5,6 +5,8 @@ import { attachArticleCodeHints } from '../../lib/article-code-hints'
 import { useContentStore } from '../../store/content'
 import { getToolComponent } from '../../tools/registry'
 import { Monitoring } from '../../tools/Monitoring/Monitoring'
+import { flattenManifestItems } from '@shared/manifest'
+import { parseInternalArticleHref } from '../../lib/internal-article-links'
 import { ArticleToc, TocNav, articleHasToc, splitBodyAtFirstHeading } from './TableOfContents'
 
 function parseArticleHtml(html: string): { leadInner: string | undefined; bodyHtml: string } {
@@ -28,11 +30,15 @@ function useArticleEnhancements(ref: React.RefObject<HTMLElement | null>, conten
     const cleanupCopy = attachArticleCodeCopyButtons(container)
     const cleanupHints = attachArticleCodeHints(container)
     const cleanupLinks = attachExternalLinks(container)
+    const cleanupInternalLinks = attachInternalLinks(container)
+    const cleanupDataLinks = attachDataAttachmentLinks(container)
     const cleanupMedia = attachArticleMedia(container)
     return () => {
       cleanupCopy()
       cleanupHints()
       cleanupLinks()
+      cleanupInternalLinks()
+      cleanupDataLinks()
       cleanupMedia()
     }
   }, [ref, contentKey])
@@ -122,6 +128,69 @@ function attachArticleMedia(container: HTMLElement): () => void {
         media.removeEventListener('error', markError)
       })
     }
+  })
+
+  return () => cleanups.forEach((fn) => fn())
+}
+
+function scrollToArticleAnchor(doc: Document, anchor: string): void {
+  let attempts = 0
+  const tryScroll = (): void => {
+    const target = doc.getElementById(anchor)
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
+    attempts += 1
+    if (attempts < 30) window.setTimeout(tryScroll, 50)
+  }
+  window.setTimeout(tryScroll, 60)
+}
+
+function attachInternalLinks(container: HTMLElement): () => void {
+  const cleanups: (() => void)[] = []
+
+  container.querySelectorAll<HTMLAnchorElement>('a[href^="#article-"]').forEach((link) => {
+    const target = parseInternalArticleHref(link.getAttribute('href') ?? '')
+    if (!target) return
+
+    const onClick = (event: MouseEvent): void => {
+      event.preventDefault()
+      const state = useContentStore.getState()
+      if (!state.manifest) return
+      const item = flattenManifestItems(state.manifest).find((entry) => entry.id === target.articleId)
+      if (!item) return
+      void state.selectItem(item).then(() => {
+        if (target.anchor) scrollToArticleAnchor(link.ownerDocument, target.anchor)
+      })
+    }
+
+    link.addEventListener('click', onClick)
+    cleanups.push(() => link.removeEventListener('click', onClick))
+  })
+
+  return () => cleanups.forEach((fn) => fn())
+}
+
+/**
+ * Attachments published from the server are embedded as data: URLs so the
+ * article stays usable offline. Clicking one asks the main process to save it
+ * to a user-chosen path (dialogs cannot be opened from the sandboxed renderer).
+ */
+function attachDataAttachmentLinks(container: HTMLElement): () => void {
+  const cleanups: (() => void)[] = []
+
+  container.querySelectorAll<HTMLAnchorElement>('a[href^="data:"]').forEach((link) => {
+    link.removeAttribute('target')
+    link.rel = 'noreferrer'
+    const onClick = (event: MouseEvent): void => {
+      event.preventDefault()
+      const href = link.getAttribute('href') ?? ''
+      const fileName = (link.textContent ?? '').trim() || 'attachment'
+      void window.api?.saveArticleAttachment(href, fileName)
+    }
+    link.addEventListener('click', onClick)
+    cleanups.push(() => link.removeEventListener('click', onClick))
   })
 
   return () => cleanups.forEach((fn) => fn())

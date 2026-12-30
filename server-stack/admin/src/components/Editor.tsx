@@ -21,7 +21,7 @@ import {
 import { AdminFormattingToolbar } from './AdminFormattingToolbar'
 import { AdminSlashMenu } from './AdminSlashMenu'
 import { TableCellContextMenu } from './TableCellContextMenu'
-import { api, ArticleDraft, SectionTarget } from '../api'
+import { api, ArticleDraft, Manifest, SectionTarget } from '../api'
 import { PublishDialog } from './PublishDialog'
 import { PublishStatusBadge } from './PublishStatusBadge'
 import { useConfirm } from './ConfirmDialog'
@@ -135,6 +135,10 @@ interface Props {
   onSaved: (id: string) => void
 }
 
+function divisionValue(target: SectionTarget | null): string {
+  return target?.sectionId ? `${target.sectionId}\u0000${target.subsectionId ?? ''}` : ''
+}
+
 function newArticleId(): string {
   return `article-${Date.now()}`
 }
@@ -153,6 +157,7 @@ export function Editor({ draftId, targetSection, onTargetLoaded, onBack, onSaved
   const [publishing, setPublishing] = useState(false)
   const [discarding, setDiscarding] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
+  const [divisions, setDivisions] = useState<SectionTarget[]>([])
   const [, forceUpdate] = useReducer((x: number) => x + 1, 0)
   const currentIdRef = useRef<string | null>(draftId ?? newArticleId())
   const hydrationRef = useRef(!!draftId)
@@ -163,6 +168,40 @@ export function Editor({ draftId, targetSection, onTargetLoaded, onBack, onSaved
   const publishGuardUntilRef = useRef(0)
   const tableHeaderFixRef = useRef(false)
   const editorZoneRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let active = true
+    api
+      .getManifest()
+      .then((manifest: Manifest) => {
+        if (!active) return
+        const list: SectionTarget[] = []
+        for (const section of manifest.sections) {
+          if ((section.subsections?.length ?? 0) > 0) {
+            for (const sub of section.subsections ?? []) {
+              list.push({
+                sectionId: section.id,
+                sectionTitle: section.title,
+                sectionIcon: section.icon ?? 'book',
+                subsectionId: sub.id,
+                subsectionTitle: sub.title
+              })
+            }
+          } else {
+            list.push({
+              sectionId: section.id,
+              sectionTitle: section.title,
+              sectionIcon: section.icon ?? 'book'
+            })
+          }
+        }
+        setDivisions(list)
+      })
+      .catch(() => setDivisions([]))
+    return () => {
+      active = false
+    }
+  }, [])
 
   const isAutosaveBlocked = (): boolean =>
     hydrationRef.current || Date.now() < publishGuardUntilRef.current
@@ -510,6 +549,22 @@ export function Editor({ draftId, targetSection, onTargetLoaded, onBack, onSaved
   }, [])
 
   const articleId = currentIdRef.current ?? newArticleId()
+  const handleMoveToDivision = (value: string): void => {
+    const [sectionId, subsectionId] = value.split('\u0000')
+    const target = divisions.find(
+      (item) =>
+        item.sectionId === sectionId && (item.subsectionId ?? '') === (subsectionId ?? '')
+    )
+    if (!target) return
+    onTargetLoaded(target)
+    dirtyRef.current = true
+    scheduleDebouncedSave()
+  }
+  const currentDivision = divisionValue(targetSection)
+  const divisionOptions =
+    targetSection?.sectionId && !divisions.some((item) => divisionValue(item) === currentDivision)
+      ? [targetSection, ...divisions]
+      : divisions
   const previewHtmlFile = htmlFile || titleToHtmlFile(title, articleId)
   const canPublish = !!targetSection?.sectionId && (hasUnpublishedChanges || !published)
   const publishLabel = publishing
@@ -546,6 +601,28 @@ export function Editor({ draftId, targetSection, onTargetLoaded, onBack, onSaved
             <span className="text-amber-500/90 truncate">Выберите раздел в каталоге</span>
           )}
         </nav>
+
+        {divisionOptions.length > 0 && (
+          <select
+            value={currentDivision}
+            onChange={(e) => handleMoveToDivision(e.target.value)}
+            className="admin-input-inline max-w-[14rem] text-[12px]"
+            title="Раздел статьи — сохранение перенесёт статью, публикация обновит навигацию в приложении"
+            aria-label="Раздел статьи"
+          >
+            {!currentDivision && (
+              <option value="" disabled>
+                Раздел…
+              </option>
+            )}
+            {divisionOptions.map((item) => (
+              <option key={divisionValue(item)} value={divisionValue(item)}>
+                {item.sectionTitle}
+                {item.subsectionTitle ? ` › ${item.subsectionTitle}` : ''}
+              </option>
+            ))}
+          </select>
+        )}
 
         <PublishStatusBadge
           published={published}

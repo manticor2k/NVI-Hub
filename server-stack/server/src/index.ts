@@ -7,6 +7,7 @@ import { basePath, withBase } from './base-path.js'
 import { createApiRouter } from './routes/api.js'
 import { createAuthRouter } from './routes/auth.js'
 import { initAuth, isAuthConfigured } from './auth.js'
+import { ensureDraftsForPublishedArticles } from './publishedDrafts.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -21,6 +22,16 @@ mkdirSync(DRAFTS_DIR, { recursive: true })
 mkdirSync(CONTENT_DIR, { recursive: true })
 mkdirSync(RELEASES_DIR, { recursive: true })
 initAuth(DATA_DIR)
+
+// Published HTML from older data may have no draft records; create them once
+// so every article can be edited, moved and republished from the admin panel.
+const draftReport = ensureDraftsForPublishedArticles(CONTENT_DIR, DRAFTS_DIR)
+if (draftReport.created > 0) {
+  console.log(`Editable drafts created from published HTML: ${draftReport.created}`)
+}
+for (const failure of draftReport.failed) {
+  console.warn(`Draft conversion failed for ${failure.id} (${failure.title}): ${failure.error}`)
+}
 
 const PORT = Number(process.env.PORT ?? 3000)
 // Docker/nginx needs 0.0.0.0; a standalone local server should set HOST=127.0.0.1.

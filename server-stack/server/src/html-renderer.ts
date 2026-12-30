@@ -20,7 +20,7 @@ export interface BNBlock {
   children: BNBlock[]
 }
 
-function slugify(text: string): string {
+export function slugify(text: string): string {
   return text
     .toLowerCase()
     .trim()
@@ -173,7 +173,18 @@ function renderBlock(block: BNBlock, usedHeadingIds?: Set<string>, headingIndex?
       const src = escHtml((block.props.url as string) ?? '')
       const alt = escHtml((block.props.caption as string) ?? '')
       const caption = (block.props.caption as string) ?? ''
-      const img = `<img src="${src}" alt="${alt}" />`
+      const requestedWidth =
+        typeof block.props.width === 'number'
+          ? block.props.width
+          : typeof block.props.previewWidth === 'number'
+            ? block.props.previewWidth
+            : undefined
+      const width =
+        requestedWidth && Number.isFinite(requestedWidth) && requestedWidth > 0
+          ? Math.round(requestedWidth)
+          : undefined
+      const widthAttr = width ? ` style="width:${width}px;max-width:100%"` : ''
+      const img = `<img src="${src}" alt="${alt}"${widthAttr} />`
       if (caption) {
         return `<figure class="article-image-wrap">${img}<figcaption>${escHtml(caption)}</figcaption></figure>`
       }
@@ -217,7 +228,11 @@ function renderBlock(block: BNBlock, usedHeadingIds?: Set<string>, headingIndex?
   }
 }
 
-function renderListGroup(group: ListGroup): string {
+function renderListGroup(
+  group: ListGroup,
+  usedHeadingIds?: Set<string>,
+  headingIndex?: { value: number }
+): string {
   const cls =
     group.type === 'numbered' ? 'article-task-list article-task-list--numbered'
     : group.type === 'check' ? 'article-task-list article-task-list--checks'
@@ -227,10 +242,30 @@ function renderListGroup(group: ListGroup): string {
     .map((b) => {
       const inner = inlineToHtml(b.content as BNInlineContent[])
       const checked = b.props.checked ? ' class="is-done"' : ''
-      return `<li${checked}>${inner}</li>`
+      const childrenHtml = Array.isArray(b.children) && b.children.length
+        ? renderChildBlocks(b.children, usedHeadingIds, headingIndex)
+        : ''
+      return `<li${checked}>${inner}${childrenHtml}</li>`
     })
     .join('')
   return `<${tag} class="${cls}">${items}</${tag}>`
+}
+
+/** Blocks nested inside a list item: lists stay lists, other blocks render as usual. */
+function renderChildBlocks(
+  blocks: BNBlock[],
+  usedHeadingIds?: Set<string>,
+  headingIndex?: { value: number }
+): string {
+  const parts: string[] = []
+  for (const item of groupListBlocks(blocks)) {
+    if ('items' in item) {
+      parts.push(renderListGroup(item, usedHeadingIds, headingIndex))
+    } else {
+      parts.push(renderBlock(item as BNBlock, usedHeadingIds, headingIndex))
+    }
+  }
+  return parts.join('')
 }
 
 export function renderBlocks(blocks: BNBlock[]): string {
@@ -243,7 +278,7 @@ export function renderBlocks(blocks: BNBlock[]): string {
   for (const item of grouped) {
     if ('items' in item) {
       // list group — render inside current card or bare
-      parts.push(renderListGroup(item))
+      parts.push(renderListGroup(item, usedHeadingIds, headingIndex))
       continue
     }
 

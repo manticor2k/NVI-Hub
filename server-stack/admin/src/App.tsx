@@ -68,6 +68,14 @@ function AdminApp({ onLogout }: { onLogout: () => void }): React.ReactElement {
     )
   }
 
+  const handleArticleMoved = (id: string, target: SectionTarget): void => {
+    refresh()
+    if (editorView?.draftId !== id) return
+    setSelectedTarget(target)
+    // Reload the open editor so its target section matches the moved draft.
+    setEditorView({ draftId: id, sessionKey: Date.now() })
+  }
+
   return (
     <ConfirmProvider>
     <div className="h-screen bg-surface-window text-label-primary overflow-hidden flex">
@@ -90,6 +98,7 @@ function AdminApp({ onLogout }: { onLogout: () => void }): React.ReactElement {
         }}
         onSelectArticle={openArticle}
         onNewArticle={openNewArticle}
+        onArticleMoved={handleArticleMoved}
       />
 
       <div className="admin-main">

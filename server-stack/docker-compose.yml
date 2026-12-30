@@ -13,8 +13,15 @@ services:
       BASE_PATH: ${BASE_PATH:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      # Optional Obsidian import (mounted read-only below).
+      OBSIDIAN_VAULT_DIR: ${OBSIDIAN_VAULT_DIR:-}
+      NVI_HUB_PUBLIC_URL: ${NVI_HUB_PUBLIC_URL:-}
     volumes:
       - data:/app/data
+      - type: bind
+        source: ${OBSIDIAN_VAULT_PATH:-./data}
+        target: /vault
+        read_only: true
     networks:
       - internal
     # Not exposed to host — only reachable via nginx

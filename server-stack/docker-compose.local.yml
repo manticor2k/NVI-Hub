@@ -22,10 +22,18 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      # Optional Obsidian import: inside the container the vault is at /vault.
+      OBSIDIAN_VAULT_DIR: ${OBSIDIAN_VAULT_DIR:-}
+      NVI_HUB_PUBLIC_URL: ${NVI_HUB_PUBLIC_URL:-}
     volumes:
       - type: bind
         source: ./data
         target: /app/data
+      - type: bind
+        # Set OBSIDIAN_VAULT_PATH to a host folder to enable the opt-in import.
+        source: ${OBSIDIAN_VAULT_PATH:-./data}
+        target: /vault
+        read_only: true
     networks:
       - internal
     expose:

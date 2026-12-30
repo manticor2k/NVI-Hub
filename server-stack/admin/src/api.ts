@@ -145,6 +145,26 @@ export interface UploadFileResult {
   url: string
 }
 
+export interface ObsidianImportReport {
+  ok: boolean
+  created: number
+  updated: number
+  unchanged: number
+  removed: number
+  conflicts: Array<{ note: string; reason: string }>
+  errors: Array<{ note: string; message: string }>
+  ignored: string[]
+}
+
+export interface ObsidianStatus {
+  configured: boolean
+  vaultDir: string | null
+  running: boolean
+  lastRunAt: string | null
+  lastError: string | null
+  lastReport: ObsidianImportReport | null
+}
+
 export const api = {
   getSession: () => request<SessionInfo>('GET', '/api/auth/session'),
   login: async (username: string, password: string) => {
@@ -190,5 +210,18 @@ export const api = {
     sectionId: string
     subsectionId?: string
     articleIds: string[]
-  }) => request<{ ok: boolean }>('POST', '/api/articles/reorder', payload)
+  }) => request<{ ok: boolean }>('POST', '/api/articles/reorder', payload),
+  moveArticle: (
+    id: string,
+    target: {
+      sectionId: string
+      sectionTitle: string
+      sectionIcon?: string
+      subsectionId?: string
+      subsectionTitle?: string
+    }
+  ) => request<{ ok: boolean; published: boolean }>('POST', `/api/articles/${id}/move`, target),
+  getObsidianStatus: () => request<ObsidianStatus>('GET', '/api/obsidian/status'),
+  importObsidian: (force = false) =>
+    request<ObsidianImportReport>('POST', '/api/obsidian/import', force ? { force: true } : {})
 }

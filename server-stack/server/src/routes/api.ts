@@ -6,8 +6,11 @@ import {
   existsSync, mkdirSync
 } from 'fs'
 import { join } from 'path'
-import { basePath, withBase } from '../base-path.js'
-import { blocksToArticleHtml, BNBlock } from '../html-renderer.js'
+import { withBase } from '../base-path.js'
+import { BNBlock } from '../html-renderer.js'
+import { renderPublishedArticleHtml } from '../articleMedia.js'
+import { createObsidianService } from '../obsidian/service.js'
+import type { ObsidianSourceMeta } from '../obsidian/import.js'
 import {
   readManifest, writeManifest,
   upsertArticleInManifest, removeArticleFromManifest,
@@ -39,6 +42,8 @@ interface DraftRecord {
   subsectionTitle: string
   htmlFile: string
   sortOrder?: number
+  /** Set for articles imported from Obsidian; preserved by admin saves. */
+  source?: ObsidianSourceMeta
 }
 
 const UPLOAD_EXTENSIONS: Record<string, string> = {
@@ -72,21 +77,6 @@ function writeUploadedAsset(contentDir: string, dataUrl: string): string | null 
   return uploadUrl(filename)
 }
 
-function uploadedContentPathFromUrl(value: string): string | null {
-  if (!value) return null
-  try {
-    const pathname = value.startsWith('http://') || value.startsWith('https://')
-      ? new URL(value).pathname
-      : value
-    const prefix = `${basePath()}/content/`.replace(/^\/content\//, '/content/')
-    if (!pathname.startsWith(prefix)) return null
-    const contentPath = pathname.slice(prefix.length)
-    return /^uploads\/[A-Za-z0-9._-]+$/.test(contentPath) ? contentPath : null
-  } catch {
-    return null
-  }
-}
-
 function normalizeDraftMediaUploads(blocks: BNBlock[], contentDir: string): BNBlock[] {
   let changed = false
 
@@ -113,37 +103,6 @@ function normalizeDraftMediaUploads(blocks: BNBlock[], contentDir: string): BNBl
 
   const normalized = blocks.map(normalizeBlock)
   return changed ? normalized : blocks
-}
-
-function mimeFromContentPath(contentPath: string): string {
-  const ext = contentPath.split('.').pop()?.toLowerCase()
-  if (ext === 'jpg') return 'image/jpeg'
-  if (ext === 'mp4') return 'video/mp4'
-  return ext ? `image/${ext}` : 'application/octet-stream'
-}
-
-function inlineUploadedMedia(blocks: BNBlock[], contentDir: string): BNBlock[] {
-  const inlineBlock = (block: BNBlock): BNBlock => {
-    let next = block
-    const url = typeof block.props?.url === 'string' ? block.props.url : ''
-    const contentPath = uploadedContentPathFromUrl(url)
-    if ((block.type === 'image' || block.type === 'video') && contentPath) {
-      const filePath = join(contentDir, contentPath)
-      if (existsSync(filePath)) {
-        const mime = mimeFromContentPath(contentPath)
-        const dataUrl = `data:${mime};base64,${readFileSync(filePath).toString('base64')}`
-        next = { ...block, props: { ...block.props, url: dataUrl } }
-      }
-    }
-
-    if (Array.isArray(next.children) && next.children.length > 0) {
-      next = { ...next, children: next.children.map(inlineBlock) }
-    }
-
-    return next
-  }
-
-  return blocks.map(inlineBlock)
 }
 
 function normalizeDraftAssets(draftsDir: string, contentDir: string, draft: DraftRecord): DraftRecord {
@@ -411,7 +370,8 @@ export function createApiRouter(draftsDir: string, contentDir: string): Router {
       htmlFile,
       sortOrder:
         existing?.sortOrder ??
-        (sectionId ? getNextSortOrder(draftsDir, sectionId, subsectionId) : undefined)
+        (sectionId ? getNextSortOrder(draftsDir, sectionId, subsectionId) : undefined),
+      source: existing?.source
     }
 
     writeFileSync(join(draftsDir, `${id}.json`), JSON.stringify(draft, null, 2), 'utf8')
@@ -482,7 +442,7 @@ export function createApiRouter(draftsDir: string, contentDir: string): Router {
     const manifestEntry = findManifestItem(manifest, draft.id)
     const previousHtmlFile = manifestEntry?.htmlFile || draft.htmlFile
 
-    const html = blocksToArticleHtml(draft.title, draft.lead, inlineUploadedMedia(draft.blocks, contentDir))
+    const html = renderPublishedArticleHtml(draft.title, draft.lead, draft.blocks, contentDir)
     mkdirSync(contentDir, { recursive: true })
     writeFileSync(join(contentDir, htmlFile), html, 'utf8')
 
@@ -491,6 +451,10 @@ export function createApiRouter(draftsDir: string, contentDir: string): Router {
       if (existsSync(oldPath)) unlinkSync(oldPath)
     }
 
+    // Remove the previous placement first: publishing an article after moving
+    // it to another subsection must not leave a duplicate in the old one.
+    const previousVersion = manifestEntry?.item.version ?? 0
+    removeArticleFromManifest(manifest, draft.id)
     upsertArticleInManifest(manifest, {
       id: draft.id,
       title: draft.title,
@@ -501,6 +465,10 @@ export function createApiRouter(draftsDir: string, contentDir: string): Router {
       subsectionId: draft.subsectionId || undefined,
       subsectionTitle: draft.subsectionTitle || undefined
     })
+    const publishedEntry = findManifestItem(manifest, draft.id)
+    if (publishedEntry && previousVersion > 0) {
+      publishedEntry.item.version = previousVersion + 1
+    }
     syncManifestOrderFromDrafts(
       draftsDir,
       manifest,
@@ -592,6 +560,117 @@ export function createApiRouter(draftsDir: string, contentDir: string): Router {
     }
 
     res.json({ ok: true })
+  })
+
+  /**
+   * Move an article to another subsection without touching its content.
+   * Published articles update the manifest immediately (navigation is
+   * metadata, not a draft); drafts keep the new target for the next publish.
+   */
+  router.post('/articles/:id/move', (req, res) => {
+    const body = req.body as {
+      sectionId?: string
+      sectionTitle?: string
+      sectionIcon?: string
+      subsectionId?: string
+      subsectionTitle?: string
+    }
+    const targetSectionId = body.sectionId?.trim()
+    if (!targetSectionId) {
+      res.status(400).json({ error: 'Не указан раздел' })
+      return
+    }
+    const targetSubsectionId = body.subsectionId?.trim() ?? ''
+    const draftPath = join(draftsDir, `${req.params.id}.json`)
+    const draft = readDraft(draftsDir, req.params.id)
+    const manifest = readManifest(contentDir)
+    const manifestEntry = findManifestItem(manifest, req.params.id)
+
+    if (!draft && !manifestEntry) {
+      res.status(404).json({ error: 'Статья не найдена' })
+      return
+    }
+
+    const targetSection = manifest.sections.find((section) => section.id === targetSectionId)
+    const targetSubsection = targetSection?.subsections?.find(
+      (sub) => sub.id === targetSubsectionId
+    )
+    const sectionTitle = body.sectionTitle ?? targetSection?.title ?? targetSectionId
+    const sectionIcon = body.sectionIcon ?? targetSection?.icon ?? 'book'
+    const subsectionTitle =
+      body.subsectionTitle ?? targetSubsection?.title ?? targetSubsectionId
+    const isPublished = !!manifestEntry || !!draft?.published
+
+    if (draft) {
+      const nextSortOrder = getNextSortOrder(draftsDir, targetSectionId, targetSubsectionId)
+      const moved: DraftRecord = {
+        ...draft,
+        sectionId: targetSectionId,
+        sectionTitle,
+        sectionIcon,
+        subsectionId: targetSubsectionId,
+        subsectionTitle: targetSubsectionId ? subsectionTitle : '',
+        sortOrder: nextSortOrder
+      }
+      writeFileSync(draftPath, JSON.stringify(moved, null, 2), 'utf8')
+    }
+
+    if (isPublished) {
+      const previousVersion = manifestEntry?.item.version ?? 0
+      const previousTitle =
+        manifestEntry?.item.title ?? draft?.title ?? ''
+      const htmlFile = manifestEntry?.item.htmlFile ?? draft?.htmlFile ?? ''
+      removeArticleFromManifest(manifest, req.params.id)
+      upsertArticleInManifest(manifest, {
+        id: req.params.id,
+        title: previousTitle,
+        htmlFile,
+        sectionId: targetSectionId,
+        sectionTitle,
+        sectionIcon,
+        subsectionId: targetSubsectionId || undefined,
+        subsectionTitle: targetSubsectionId ? subsectionTitle : undefined
+      })
+      const movedEntry = findManifestItem(manifest, req.params.id)
+      if (movedEntry && previousVersion > 0) {
+        movedEntry.item.version = previousVersion + 1
+      }
+      syncManifestOrderFromDrafts(
+        draftsDir,
+        manifest,
+        targetSectionId,
+        targetSubsectionId || undefined
+      )
+      writeManifest(contentDir, manifest)
+    }
+
+    res.json({ ok: true, published: isPublished })
+  })
+
+  const obsidian = createObsidianService({ draftsDir, contentDir })
+
+  router.get('/obsidian/status', (_req, res) => {
+    res.json(obsidian.status())
+  })
+
+  router.post('/obsidian/import', async (req: Request, res: Response) => {
+    try {
+      const body = (req.body ?? {}) as { force?: boolean }
+      const configuredBase = process.env.NVI_HUB_PUBLIC_URL?.trim()
+      const publicBaseUrl =
+        configuredBase ||
+        `${req.protocol}://${req.get('host')}`
+      const report = await obsidian.sync({
+        force: body.force === true,
+        publicBaseUrl
+      })
+      res.json(report)
+    } catch (error) {
+      res.status(400).json({
+        error: error instanceof Error ? error.message : String(error),
+        status: obsidian.status()
+      })
+    }
   })
 
   router.get('/manifest', (_req, res) => {

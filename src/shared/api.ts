@@ -256,6 +256,11 @@ export interface ElectronAPI {
   startAppUpdateDownload(): Promise<{ ok: boolean; error?: string }>
   installAppUpdate(): Promise<{ ok: boolean }>
   openExternal(url: string): Promise<{ ok: boolean }>
+  /** Save an attachment embedded in a published article (data: URL). */
+  saveArticleAttachment(
+    dataUrl: string,
+    fileName: string
+  ): Promise<{ ok: boolean; canceled?: boolean; error?: string; path?: string }>
   winboxOpen(): Promise<{ ok: boolean; error?: string }>
   /** Локальный статус без сети (есть ли exe в resources/userData). */
   winboxGetLocalStatus(): Promise<{ bundled: boolean; bundledExpectedName: string }>

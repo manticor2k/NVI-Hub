@@ -2,9 +2,9 @@
  * Electron main process entry: single-instance lock, BrowserWindow,
  * security hooks, and IPC wiring for content / updater / WinBox / monitoring / discovery.
  */
-import { app, shell, BrowserWindow, ipcMain, screen } from 'electron'
+import { app, shell, BrowserWindow, dialog, ipcMain, screen } from 'electron'
 import { spawn } from 'child_process'
-import { existsSync } from 'fs'
+import { existsSync, writeFileSync } from 'fs'
 import { release } from 'os'
 import { dirname, join } from 'path'
 import { killTrackedChildren, trackChild } from './childProcesses'
@@ -14,7 +14,12 @@ import { setupWinbox } from './winbox'
 import { setupMonitoring } from './monitoring'
 import { setupMonitoringSecrets } from './monitoringSecrets'
 import { setupDiscovery, shutdownDiscovery } from './discovery'
-import { isAllowedAppNavigation, isAllowedExternalUrl } from './safe'
+import {
+  decodeAttachmentDataUrl,
+  isAllowedAppNavigation,
+  isAllowedExternalUrl,
+  sanitizeAttachmentFileName
+} from './safe'
 import { logger, setupProcessErrorHandlers } from './logger'
 import {
   findLegacyProfile,
@@ -303,6 +308,30 @@ function registerIpcHandlers(): void {
     await shell.openExternal(url)
     return { ok: true as const }
   })
+  ipcMain.handle(
+    'content:save-attachment',
+    async (_, dataUrl: string, fileName: string) => {
+      const decoded = decodeAttachmentDataUrl(dataUrl)
+      if (!decoded) return { ok: false as const, error: 'Недопустимый файл вложения' }
+      const parent = BrowserWindow.getFocusedWindow()
+      const options = { defaultPath: sanitizeAttachmentFileName(fileName) }
+      const result = parent
+        ? await dialog.showSaveDialog(parent, options)
+        : await dialog.showSaveDialog(options)
+      if (result.canceled || !result.filePath) return { ok: false as const, canceled: true }
+      try {
+        writeFileSync(result.filePath, decoded.buffer)
+        logger.info(`Article attachment saved: ${result.filePath}`)
+        return { ok: true as const, path: result.filePath }
+      } catch (error) {
+        logger.warn('Failed to save article attachment', error)
+        return {
+          ok: false as const,
+          error: error instanceof Error ? error.message : String(error)
+        }
+      }
+    }
+  )
 
   setupWinbox()
   setupMonitoring()

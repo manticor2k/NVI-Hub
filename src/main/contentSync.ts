@@ -14,7 +14,8 @@ import { selectContentDownloads } from './contentSyncPlan'
 const FETCH_TIMEOUT_MS = 30_000
 const MAX_RESPONSE_BYTES = 15 * 1024 * 1024
 const CONTENT_DOWNLOAD_CONCURRENCY = 6
-const CONTENT_SYNC_INTERVAL_MS = 2 * 60 * 60 * 1000
+const CONTENT_SYNC_INTERVAL_MS = 5 * 60 * 1000
+const FOCUS_SYNC_THROTTLE_MS = 60 * 1000
 
 let contentWindow: BrowserWindow | null = null
 let contentSyncTimer: ReturnType<typeof setInterval> | null = null
@@ -337,6 +338,15 @@ export function setupContentSync(window: BrowserWindow): void {
   contentWindow = window
   seedFromBundled()
   scheduleInitialSync(window)
+  // Published changes reach the client on the timer, but also shortly after the
+  // user returns to the app; the cache is never cleared when the server is down.
+  let lastFocusSyncAt = 0
+  window.on('focus', () => {
+    const now = Date.now()
+    if (now - lastFocusSyncAt < FOCUS_SYNC_THROTTLE_MS) return
+    lastFocusSyncAt = now
+    checkForContentUpdates()
+  })
   if (contentSyncTimer) return
   contentSyncTimer = setInterval(checkForContentUpdates, CONTENT_SYNC_INTERVAL_MS)
 }
