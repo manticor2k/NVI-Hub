@@ -30,8 +30,9 @@ services:
   # ── Nginx (reverse proxy + admin SPA + static content) ────────────────────
   nginx:
     build:
-      context: .
-      dockerfile: Dockerfile.nginx
+      # Root context: the admin imports shared modules from src/shared.
+      context: ..
+      dockerfile: server-stack/Dockerfile.nginx
       args:
         BASE_PATH: ${BASE_PATH:-}
     restart: unless-stopped

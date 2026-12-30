@@ -9,6 +9,7 @@ import type { ContentManifest } from '../shared/types'
 import { flattenManifestItems } from '../shared/manifest'
 import { resolveContentHtmlPath } from './safe'
 import { logger } from './logger'
+import { selectContentDownloads } from './contentSyncPlan'
 
 const FETCH_TIMEOUT_MS = 30_000
 const MAX_RESPONSE_BYTES = 15 * 1024 * 1024
@@ -205,9 +206,10 @@ async function performContentSync(window: BrowserWindow): Promise<void> {
   const remoteItems = flattenManifestItems(remote)
   const remoteIds = new Set(remoteItems.map((i) => i.id))
 
-  const toDownload = remoteItems.filter(
-    (item) => item.htmlFile && (!localIds.has(item.id) || localIds.get(item.id)! < item.version)
-  )
+  const toDownload = selectContentDownloads(remoteItems, localIds, (htmlFile) => {
+    const path = safeHtmlPath(htmlFile)
+    return path !== null && existsSync(path)
+  })
 
   const removedHtmlFiles = localItems
     .filter((item) => item.htmlFile && !remoteIds.has(item.id))

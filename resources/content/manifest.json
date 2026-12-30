@@ -1,5 +1,5 @@
 {
-  "version": 50,
+  "version": 61,
   "sections": [
     {
       "id": "instructions",
@@ -23,6 +23,20 @@
               "type": "article",
               "htmlFile": "ltap-mini-lte-kit.html",
               "version": 20
+            },
+            {
+              "id": "article-1791403158585",
+              "title": "GrooveA 52 ac / Metal 52 ac",
+              "type": "article",
+              "htmlFile": "groovea-52-ac-metal-52-ac.html",
+              "version": 7
+            },
+            {
+              "id": "article-1791633093714",
+              "title": "mANTBox ax 15s",
+              "type": "article",
+              "htmlFile": "mantbox-ax-15s.html",
+              "version": 2
             }
           ]
         },

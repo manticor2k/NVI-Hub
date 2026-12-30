@@ -23,6 +23,8 @@ mkdirSync(RELEASES_DIR, { recursive: true })
 initAuth(DATA_DIR)
 
 const PORT = Number(process.env.PORT ?? 3000)
+// Docker/nginx needs 0.0.0.0; a standalone local server should set HOST=127.0.0.1.
+const HOST = process.env.HOST?.trim() || '0.0.0.0'
 const PREFIX = basePath()
 
 const app = express()
@@ -56,11 +58,13 @@ routes.get('/health', (_req, res) => {
 if (PREFIX) app.use(PREFIX, routes)
 else app.use(routes)
 
-app.listen(PORT, () => {
+app.listen(PORT, HOST, () => {
   const root = PREFIX || ''
-  console.log(`KnowHub server running on http://localhost:${PORT}`)
-  console.log(`  Admin panel: http://localhost:${PORT}${withBase('/admin')}`)
-  console.log(`  Content:     http://localhost:${PORT}${withBase('/content/manifest.json')}`)
+  const displayHost = HOST === '0.0.0.0' ? 'localhost' : HOST
+  const base = `http://${displayHost}:${PORT}`
+  console.log(`NVI Hub server running on ${base} (bind ${HOST})`)
+  console.log(`  Admin panel: ${base}${withBase('/admin')}`)
+  console.log(`  Content:     ${base}${withBase('/content/manifest.json')}`)
   if (!isAuthConfigured()) {
     console.warn('  WARNING: ADMIN_PASSWORD is not set — API is unprotected!')
   }

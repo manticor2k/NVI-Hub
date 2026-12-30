@@ -1,0 +1,20 @@
+# The admin SPA image is built from the repository root because it imports
+# shared modules from src/shared. Exclude everything it does not need.
+.git
+**/.git
+node_modules
+**/node_modules
+out
+**/out
+dist
+**/dist
+resources
+docs
+build
+scripts
+.tmp-*
+server-stack/data
+server-stack/logs
+server-stack/server
+.env
+**/.env

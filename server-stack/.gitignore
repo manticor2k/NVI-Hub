@@ -4,6 +4,7 @@ data/
 # Build outputs
 server/dist/
 admin/dist/
+logs/
 
 # Dependencies
 server/node_modules/

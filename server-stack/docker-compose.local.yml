@@ -1,0 +1,65 @@
+# NVI Hub server on the current Windows machine.
+#
+# Start:  docker compose -f docker-compose.local.yml up -d --build
+# Stop:   docker compose -f docker-compose.local.yml down
+# Data:   ./data (published content, releases, drafts, sessions)
+#
+# Publishes nginx only on loopback by default. For access from other machines,
+# set HTTP_BIND=0.0.0.0 in .env and put HTTPS (reverse proxy / VPN) in front.
+
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      DATA_DIR: /app/data
+      BASE_PATH: ${BASE_PATH:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+    volumes:
+      - type: bind
+        source: ./data
+        target: /app/data
+    networks:
+      - internal
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "node", "healthcheck.cjs"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  nginx:
+    build:
+      # Root context: the admin imports shared modules from src/shared.
+      context: ..
+      dockerfile: server-stack/Dockerfile.nginx
+      args:
+        BASE_PATH: ${BASE_PATH:-}
+    restart: unless-stopped
+    environment:
+      BASE_PATH: ${BASE_PATH:-}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-3000}:80"
+    volumes:
+      - type: bind
+        source: ./data
+        target: /var/data
+        read_only: true
+    depends_on:
+      server:
+        condition: service_healthy
+    networks:
+      - internal
+
+networks:
+  internal:
+    driver: bridge

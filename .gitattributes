@@ -1,0 +1,5 @@
+# Unix shell scripts must stay LF even with core.autocrlf=true on Windows.
+*.sh text eol=lf
+server-stack/nginx/nginx.conf.template text eol=lf
+server-stack/Dockerfile text eol=lf
+server-stack/Dockerfile.nginx text eol=lf
